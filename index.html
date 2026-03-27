@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📈 Stock Intelligence Dashboard — CEDEARs & S&P500</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://s3.tradingview.com/tv.js"></script>
+<style>
+:root{
+  --bg:#070b17;--bg2:#0d1423;--card:#111827;--card2:#1a2336;
+  --border:#1e2d47;--border2:#26395e;
+  --text:#e1e8f8;--text2:#8898bb;--text3:#4d5e80;
+  --green:#00e676;--red:#ff1744;--yellow:#ffe57f;--orange:#ff9100;
+  --blue:#2979ff;--cyan:#00e5ff;--purple:#b39ddb;--gold:#ffd600;
+  --gn2:rgba(0,230,118,.12);--rd2:rgba(255,23,68,.1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;overflow-x:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ── TOPBAR ─────────────────────────────── */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.clock{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--cyan);background:rgba(0,229,255,.08);padding:4px 10px;border-radius:6px;border:1px solid rgba(0,229,255,.2)}
+.btn{background:var(--card2);border:1px solid var(--border2);color:var(--text2);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s}
+.btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.btn-primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn-primary:hover{background:#1565c0;border-color:#1565c0;color:#fff}
+
+/* ── TICKER STRIP ───────────────────────── */
+.strip{background:var(--bg2);border-bottom:1px solid var(--border);padding:5px 20px;display:flex;gap:22px;overflow-x:auto;white-space:nowrap;align-items:center}
+.si{display:flex;align-items:center;gap:6px;font-size:11px;font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.si-n{color:var(--text2);font-weight:700}
+.si-p{color:var(--text);font-weight:700}
+.si-c{font-size:10px;padding:1px 5px;border-radius:3px;font-weight:700}
+.pos{color:var(--green);background:var(--gn2)}.neg{color:var(--red);background:var(--rd2)}
+.neu{color:var(--yellow);background:rgba(255,229,127,.1)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── REGIME BANNER ──────────────────────── */
+.regime{padding:10px 20px;display:flex;align-items:center;gap:14px;font-size:12px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.regime.off{background:linear-gradient(90deg,rgba(255,23,68,.07),transparent);border-left:3px solid var(--red)}
+.regime.on{background:linear-gradient(90deg,rgba(0,230,118,.06),transparent);border-left:3px solid var(--green)}
+.regime.mix{background:linear-gradient(90deg,rgba(255,229,127,.06),transparent);border-left:3px solid var(--yellow)}
+.rbadge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap;letter-spacing:.5px}
+.rbadge.off{background:rgba(255,23,68,.18);color:var(--red);border:1px solid rgba(255,23,68,.3)}
+.rbadge.on{background:rgba(0,230,118,.13);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+.rbadge.mix{background:rgba(255,229,127,.13);color:var(--yellow);border:1px solid rgba(255,229,127,.3)}
+.rstat{color:var(--text2)}
+.rstat strong{color:var(--text)}
+.regime-note{margin-left:auto;color:var(--text3);font-size:11px;font-style:italic}
+
+/* ── MAIN ───────────────────────────────── */
+.main{padding:20px;max-width:1500px;margin:0 auto}
+
+/* ── TOP PICKS GRID ─────────────────────── */
+.section-hdr{font-size:11px;font-weight:700;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.section-hdr::after{content:'';flex:1;height:1px;background:var(--border)}
+
+.picks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:28px}
+.pick-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.pick-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.pick-card.tier-1::before{background:linear-gradient(90deg,var(--green),#76ff03)}
+.pick-card.tier-2::before{background:linear-gradient(90deg,var(--yellow),var(--orange))}
+.pick-card.tier-3::before{background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.pick-card:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.pc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pc-ticker{font-weight:800;font-size:15px}
+.pc-score{font-size:18px;font-weight:800;font-family:'JetBrains Mono',monospace}
+.pc-name{font-size:11px;color:var(--text2);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-sector{font-size:10px;color:var(--text3);margin-bottom:10px}
+.pc-metrics{display:flex;gap:8px;flex-wrap:wrap}
+.pm{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600}
+.pm.green{background:var(--gn2);color:var(--green)}
+.pm.red{background:var(--rd2);color:var(--red)}
+.pm.yellow{background:rgba(255,229,127,.1);color:var(--yellow)}
+.pm.blue{background:rgba(41,121,255,.1);color:#82b1ff}
+.pm.purple{background:rgba(179,157,219,.1);color:var(--purple)}
+.pc-price{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;margin-top:8px;display:flex;align-items:center;gap:6px}
+.pc-price .chg{font-size:10px;padding:2px 5px;border-radius:4px}
+.pc-bar{height:3px;background:var(--border);border-radius:2px;margin-top:10px;overflow:hidden}
+.pc-bar-fill{height:100%;border-radius:2px}
+
+/* ── CONTROLS ───────────────────────────── */
+.controls{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.hz-tabs{display:flex;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:3px;gap:3px}
+.hz-tab{padding:6px 14px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);transition:all .2s;border:none;background:none;white-space:nowrap}
+.hz-tab.active{background:var(--blue);color:#fff}
+.sel{background:var(--card);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:12px;outline:none}
+.inpt{background:var(--card);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:12px;width:140px;outline:none}
+.inpt::placeholder{color:var(--text3)}
+.tog-wrap{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.tog{width:34px;height:18px;background:var(--border2);border-radius:18px;position:relative;cursor:pointer;transition:.3s}
+.tog.on{background:var(--green)}
+.tog-k{width:12px;height:12px;background:#fff;border-radius:50%;position:absolute;top:3px;left:3px;transition:.3s}
+.tog.on .tog-k{left:19px}
+.cbadge{background:var(--card2);border:1px solid var(--border);color:var(--text3);padding:4px 10px;border-radius:6px;font-size:11px}
+
+/* ── TABLE ──────────────────────────────── */
+.tbl-wrap{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:24px}
+.tbl-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--border)}
+.tbl-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:880px}
+thead tr{background:var(--bg2)}
+th{padding:9px 11px;text-align:left;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--border)}
+th:hover{color:var(--cyan)}
+th.srt{color:var(--cyan)}
+tbody tr{border-bottom:1px solid rgba(30,45,71,.5);cursor:pointer;transition:background .12s}
+tbody tr:hover{background:var(--card2)}
+tbody tr:last-child{border:none}
+td{padding:9px 11px;vertical-align:middle}
+
+/* ── CELL STYLES ────────────────────────── */
+.rank-n{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--text3);font-size:13px;text-align:center}
+.r1{color:var(--gold)!important}.r2{color:var(--text)!important}.r3{color:var(--orange)!important}
+.tkcell{display:flex;align-items:center;gap:8px}
+.tklogo{width:30px;height:30px;border-radius:8px;background:var(--card2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--text2);flex-shrink:0}
+.tki .ts{font-weight:700;font-size:13px}
+.tki .tn{font-size:10px;color:var(--text3);max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbadge-sm{font-size:9px;background:rgba(179,157,219,.15);color:var(--purple);border:1px solid rgba(179,157,219,.25);padding:1px 5px;border-radius:3px;font-weight:700}
+.price-cell{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;color:var(--text)}
+.price-cell.loading{color:var(--text3);font-size:11px}
+.chg-badge{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;padding:3px 7px;border-radius:5px}
+.rs-wrap{display:flex;align-items:center;gap:5px}
+.rs-bar{width:44px;height:5px;border-radius:3px;background:var(--border);overflow:hidden}
+.rs-fill{height:100%;border-radius:3px}
+.rs-num{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;min-width:24px}
+.rsi-chip{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;padding:2px 7px;border-radius:5px}
+.ma-row{display:flex;gap:3px}
+.map{font-size:9px;padding:2px 5px;border-radius:3px;font-weight:700}
+.ma-up{background:rgba(0,230,118,.13);color:var(--green)}
+.ma-dn{background:rgba(255,23,68,.1);color:var(--red)}
+.ma-na{background:var(--border);color:var(--text3)}
+.vol-chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px}
+.sc-cell{display:flex;align-items:center;gap:6px}
+.sc-circle{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid;flex-shrink:0}
+.sc-info{flex:1;min-width:55px}
+.sc-bar-bg{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:2px}
+.sc-bar-fill{height:100%;border-radius:2px}
+.sc-lbl{font-size:9px;color:var(--text3)}
+.act-btn{background:#1565c0;border:none;color:#fff;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;display:flex;align-items:center;gap:3px;white-space:nowrap;transition:all .2s}
+.act-btn:hover{background:#1976d2}
+
+/* ── MODAL ──────────────────────────────── */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;display:none;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto;backdrop-filter:blur(5px)}
+.ov.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border2);border-radius:16px;width:100%;max-width:1080px;overflow:hidden;margin:auto}
+.mhdr{padding:16px 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:var(--bg2)}
+.mtitle{display:flex;align-items:center;gap:10px}
+.m-ticker{font-size:22px;font-weight:800}
+.m-company{font-size:12px;color:var(--text2)}
+.mclose{background:none;border:1px solid var(--border2);color:var(--text2);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.mclose:hover{border-color:var(--red);color:var(--red)}
+.mbody{padding:22px;display:grid;grid-template-columns:1fr 340px;gap:18px}
+@media(max-width:860px){.mbody{grid-template-columns:1fr}}
+.mchart-wrap{height:420px;border-radius:10px;overflow:hidden;background:var(--bg2);border:1px solid var(--border)}
+.mstats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}
+.mstat{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center}
+.mstat-lbl{font-size:9px;color:var(--text3)}
+.mstat-val{font-size:14px;font-weight:800;font-family:'JetBrains Mono',monospace;margin-top:2px}
+.mpanel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.mpanel h4{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:10px}
+.final-score{display:flex;align-items:center;gap:14px;background:var(--card2);border-radius:10px;padding:12px;margin-bottom:12px}
+.fs-big{font-size:44px;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1}
+.fs-detail{flex:1}
+.fs-rating{font-size:11px;font-weight:700;margin-bottom:4px}
+.fs-hz{display:flex;gap:6px;margin-top:8px}
+.hz-box{flex:1;text-align:center;background:var(--bg2);border-radius:8px;padding:6px;border:1px solid var(--border)}
+.hz-lbl{font-size:9px;color:var(--text3);margin-bottom:2px}
+.hz-num{font-size:17px;font-weight:800;font-family:'JetBrains Mono',monospace}
+.detail-row{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.dr-lbl{font-size:11px;color:var(--text2);width:90px;flex-shrink:0}
+.dr-bar{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden}
+.dr-fill{height:100%;border-radius:3px}
+.dr-num{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;width:28px;text-align:right}
+.tech-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tg-item{background:var(--card2);border-radius:6px;padding:6px 8px}
+.tg-lbl{font-size:9px;color:var(--text3)}
+.tg-val{font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;margin-top:1px}
+.thesis-txt{font-size:12px;line-height:1.75;color:var(--text2)}
+.thesis-txt strong{color:var(--text)}
+.signals{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.sig{font-size:10px;padding:2px 8px;border-radius:12px;font-weight:600}
+.sig-bull{background:var(--gn2);color:var(--green);border:1px solid rgba(0,230,118,.2)}
+.sig-bear{background:var(--rd2);color:var(--red);border:1px solid rgba(255,23,68,.2)}
+.sig-neu{background:rgba(255,229,127,.08);color:var(--yellow);border:1px solid rgba(255,229,127,.15)}
+
+/* ── SETTINGS ───────────────────────────── */
+.sov{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.sov.open{display:flex}
+.sbox{background:var(--card);border:1px solid var(--border2);border-radius:14px;width:460px;overflow:hidden}
+.shdr{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.sbody{padding:18px}
+.fg{margin-bottom:14px}
+.flbl{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;display:block}
+.finp{width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:8px 11px;border-radius:8px;font-size:12px;outline:none;font-family:'JetBrains Mono',monospace}
+.finp:focus{border-color:var(--blue)}
+.fhint{font-size:11px;color:var(--text3);margin-top:3px}
+.sftr{padding:14px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+
+/* ── API STATUS ─────────────────────────── */
+.api-status{font-size:11px;padding:4px 10px;border-radius:5px;display:flex;align-items:center;gap:5px}
+.api-ok{background:var(--gn2);color:var(--green)}
+.api-fail{background:var(--rd2);color:var(--red)}
+.api-load{background:rgba(255,229,127,.1);color:var(--yellow)}
+
+/* ── MISC ───────────────────────────────── */
+.footer{padding:18px 20px;text-align:center;color:var(--text3);font-size:11px;border-top:1px solid var(--border)}
+@media(max-width:700px){.main{padding:12px}.picks-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="brand"><span style="font-size:20px">📈</span><div>
+    <div>Stock Intelligence Dashboard</div>
+    <div style="font-size:10px;font-weight:400;color:var(--text3)">CEDEARs & S&P500 · Análisis marzo 2026</div>
+  </div></div>
+  <div class="topbar-right">
+    <span id="apiStatus" class="api-status api-load"><i class="fa fa-circle"></i> Cargando precios...</span>
+    <span class="live-dot"></span>
+    <span class="clock" id="clock">--:--:--</span>
+    <button class="btn" onclick="openSettings()"><i class="fa fa-cog"></i> Config</button>
+    <button class="btn btn-primary" onclick="refreshPrices()"><i class="fa fa-sync-alt" id="refreshIcon"></i> Actualizar</button>
+  </div>
+</div>
+
+<!-- TICKER STRIP -->
+<div class="strip" id="strip">
+  <span style="font-size:10px;color:var(--text3)">INDICES:</span>
+  <div class="si"><span class="si-n">SPY</span><span class="si-p" id="sp-SPY">-</span><span class="si-c" id="sc-SPY">-</span></div>
+  <div class="si"><span class="si-n">QQQ</span><span class="si-p" id="sp-QQQ">-</span><span class="si-c" id="sc-QQQ">-</span></div>
+  <div class="si"><span class="si-n">VIX</span><span class="si-p" id="sp-VIX" style="color:var(--orange)">27.4</span><span class="si-c neg" id="sc-VIX">⚠️</span></div>
+  <span style="font-size:10px;color:var(--text3);margin-left:4px">SECTORES:</span>
+  <div class="si"><span class="si-n">XLE</span><span class="si-p" id="sp-XLE">-</span><span class="si-c" id="sc-XLE">-</span></div>
+  <div class="si"><span class="si-n">XLK</span><span class="si-p" id="sp-XLK">-</span><span class="si-c" id="sc-XLK">-</span></div>
+  <div class="si"><span class="si-n">XLF</span><span class="si-p" id="sp-XLF">-</span><span class="si-c" id="sc-XLF">-</span></div>
+  <div class="si"><span class="si-n">XLV</span><span class="si-p" id="sp-XLV">-</span><span class="si-c" id="sc-XLV">-</span></div>
+  <span style="font-size:10px;color:var(--text3);margin-left:4px">MACRO:</span>
+  <div class="si"><span class="si-n">GLD</span><span class="si-p" id="sp-GLD" style="color:var(--gold)">-</span><span class="si-c pos" id="sc-GLD">+19% YTD</span></div>
+  <div class="si"><span class="si-n">USO</span><span class="si-p" id="sp-USO">-</span><span class="si-c" id="sc-USO">-</span></div>
+  <div class="si"><span class="si-n">TLT</span><span class="si-p" id="sp-TLT">-</span><span class="si-c" id="sc-TLT">-</span></div>
+</div>
+
+<!-- REGIME BANNER -->
+<div class="regime off" id="regimeBanner">
+  <span class="rbadge off" id="rbadge">⚠️ RISK-OFF</span>
+  <span class="rstat"><i class="fa fa-chart-line" style="color:var(--red)"></i> S&P500 <strong>~Plano YTD</strong></span>
+  <span class="rstat"><i class="fa fa-bolt" style="color:var(--orange)"></i> VIX <strong id="ri-vix">27.4 — Elevado</strong></span>
+  <span class="rstat"><i class="fa fa-fire" style="color:var(--gold)"></i> Oro <strong>+19% YTD · $4,428</strong></span>
+  <span class="rstat"><i class="fa fa-gas-pump" style="color:var(--orange)"></i> WTI <strong>~$94/bbl · Estrecho de Ormuz cerrado</strong></span>
+  <span class="rstat"><i class="fa fa-university" style="color:var(--blue)"></i> 10Y <strong>4.42%</strong></span>
+  <span class="regime-note">Conf. Irán · Riesgo Stagflación · Fed en pausa · Energía y Oro lideran</span>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- TOP PICKS -->
+<div class="section-hdr"><i class="fa fa-star" style="color:var(--gold)"></i> Top Picks — Recomendados (Análisis Marzo 2026)</div>
+<div class="picks-grid" id="picksGrid"></div>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <div class="hz-tabs">
+    <button class="hz-tab" data-hz="short" onclick="setHz('short')">⚡ Corto <span style="font-size:10px;opacity:.6">1-4 sem</span></button>
+    <button class="hz-tab active" data-hz="medium" onclick="setHz('medium')">📈 Mediano <span style="font-size:10px;opacity:.6">1-3 m</span></button>
+    <button class="hz-tab" data-hz="long" onclick="setHz('long')">🏛️ Largo <span style="font-size:10px;opacity:.6">6-12 m</span></button>
+  </div>
+  <div class="tog-wrap">
+    <span>RS ≥ 80</span>
+    <div class="tog" id="rsToggle" onclick="toggleRS()"><div class="tog-k"></div></div>
+  </div>
+  <select class="sel" id="univSel" onchange="applyF()">
+    <option value="">Todos</option>
+    <option value="cedear">Solo CEDEARs</option>
+    <option value="sp500">S&P500 extra</option>
+  </select>
+  <select class="sel" id="secSel" onchange="applyF()">
+    <option value="">Todos los sectores</option>
+    <option value="Energy">⛽ Energía</option>
+    <option value="Finance">🏦 Finanzas</option>
+    <option value="Health">💊 Salud</option>
+    <option value="Tech">💻 Tecnología</option>
+    <option value="Consumer">🛍️ Consumo</option>
+    <option value="Materials">🥇 Materiales</option>
+    <option value="Industry">⚙️ Industrial</option>
+    <option value="Comm">📡 Comunicaciones</option>
+  </select>
+  <input type="text" class="inpt" id="search" placeholder="🔍 Ticker o nombre..." oninput="applyF()">
+  <span class="cbadge" id="cntBadge">0 activos</span>
+</div>
+
+<!-- FULL TABLE -->
+<div class="section-hdr"><i class="fa fa-list-ol" style="color:var(--cyan)"></i> Ranking Completo <span id="hzLabel" style="font-weight:400;color:var(--text3)">— Mediano Plazo</span></div>
+<div class="tbl-wrap">
+  <div class="tbl-head">
+    <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px">
+      <i class="fa fa-table" style="color:var(--cyan)"></i> Todos los activos analizados
+    </div>
+    <span id="lastUpd" style="font-size:11px;color:var(--text3)">Cargando precios...</span>
+  </div>
+  <div class="tbl-scroll"><table id="mainTable">
+    <thead><tr>
+      <th onclick="sortT('rank')"># <span id="si-rank">↕</span></th>
+      <th>Ticker</th>
+      <th onclick="sortT('price')">Precio <span id="si-price">↕</span></th>
+      <th onclick="sortT('chg')">Hoy <span id="si-chg">↕</span></th>
+      <th onclick="sortT('rs')" title="Fuerza Relativa vs universo (IBD-style)">RS ↓ <span id="si-rs">↓</span></th>
+      <th onclick="sortT('rsi')" title="RSI 14 períodos">RSI <span id="si-rsi">↕</span></th>
+      <th title="Posición vs medias móviles 20/50/200">MAs</th>
+      <th onclick="sortT('vol')" title="Volatilidad relativa">Vol. <span id="si-vol">↕</span></th>
+      <th onclick="sortT('total')" title="Score total para horizonte seleccionado" class="srt">Score ↓ <span id="si-total">↓</span></th>
+      <th>Acción</th>
+    </tr></thead>
+    <tbody id="tableBody"></tbody>
+  </table></div>
+</div>
+
+</div><!-- /main -->
+
+<!-- MODAL -->
+<div class="ov" id="ov" onclick="closeMod(event)">
+<div class="modal">
+  <div class="mhdr">
+    <div class="mtitle">
+      <div class="tklogo" id="ml-logo" style="width:38px;height:38px;font-size:13px"></div>
+      <div><div class="m-ticker" id="ml-t"></div><div class="m-company" id="ml-c"></div></div>
+      <span class="cbadge-sm" id="ml-cb" style="display:none">CEDEAR</span>
+      <span style="font-size:10px;background:rgba(41,121,255,.1);color:#82b1ff;border:1px solid rgba(41,121,255,.2);padding:2px 7px;border-radius:12px;font-weight:600" id="ml-sec"></span>
+    </div>
+    <button class="mclose" onclick="closeMod()">✕</button>
+  </div>
+  <div class="mbody">
+    <div>
+      <div class="mchart-wrap" id="tvChart"></div>
+      <div class="mstats" id="mstats"></div>
+    </div>
+    <div>
+      <div class="mpanel">
+        <h4>📊 Score Analysis</h4>
+        <div class="final-score">
+          <div class="fs-big" id="ml-fscore" style="color:var(--green)">--</div>
+          <div class="fs-detail">
+            <div class="fs-rating" id="ml-rating"></div>
+            <div style="font-size:10px;color:var(--text3)" id="ml-hz-label">Mediano plazo</div>
+            <div class="fs-hz">
+              <div class="hz-box"><div class="hz-lbl">⚡ Corto</div><div class="hz-num" id="ml-s" style="color:var(--cyan)">-</div></div>
+              <div class="hz-box"><div class="hz-lbl">📈 Medio</div><div class="hz-num" id="ml-m" style="color:#82b1ff">-</div></div>
+              <div class="hz-box"><div class="hz-lbl">🏛️ Largo</div><div class="hz-num" id="ml-l" style="color:var(--purple)">-</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="detail-row"><span class="dr-lbl">Score Técnico</span><div class="dr-bar"><div class="dr-fill" id="db-tech" style="background:var(--cyan)"></div></div><span class="dr-num" id="dn-tech"></span></div>
+        <div class="detail-row"><span class="dr-lbl">Fundamental</span><div class="dr-bar"><div class="dr-fill" id="db-fund" style="background:var(--purple)"></div></div><span class="dr-num" id="dn-fund"></span></div>
+        <div class="detail-row"><span class="dr-lbl">RS Rating</span><div class="dr-bar"><div class="dr-fill" id="db-rs" style="background:var(--green)"></div></div><span class="dr-num" id="dn-rs"></span></div>
+        <div class="detail-row"><span class="dr-lbl">Momentum</span><div class="dr-bar"><div class="dr-fill" id="db-mom" style="background:var(--yellow)"></div></div><span class="dr-num" id="dn-mom"></span></div>
+      </div>
+      <div class="mpanel">
+        <h4>📉 Indicadores</h4>
+        <div class="tech-grid" id="techGrid"></div>
+      </div>
+      <div class="mpanel">
+        <h4>💡 Tesis & Análisis</h4>
+        <div class="thesis-txt" id="ml-thesis"></div>
+        <div class="signals" id="ml-sigs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- SETTINGS -->
+<div class="sov" id="sov">
+<div class="sbox">
+  <div class="shdr"><span>⚙️ Configuración</span><button class="mclose" onclick="closeSet()">✕</button></div>
+  <div class="sbody">
+    <div class="fg">
+      <label class="flbl">Proxy para precios live (Yahoo Finance)</label>
+      <select class="finp" id="proxyInp">
+        <option value="ao">allorigins.win (por defecto)</option>
+        <option value="cp">corsproxy.io</option>
+        <option value="direct">Directo (requiere extensión CORS)</option>
+      </select>
+      <div class="fhint">Si los precios no cargan, probá cambiar el proxy</div>
+    </div>
+    <div class="fg">
+      <label class="flbl">FMP API Key (mejora fundamentals live)</label>
+      <input type="password" class="finp" id="fmpInp" placeholder="Tu FMP key (opcional)...">
+      <div class="fhint">Gratis en <a href="https://financialmodelingprep.com" target="_blank" style="color:var(--cyan)">financialmodelingprep.com</a></div>
+    </div>
+  </div>
+  <div class="sftr">
+    <button class="btn" onclick="closeSet()">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveSet()">Guardar</button>
+  </div>
+</div>
+</div>
+
+<div class="footer">
+  Stock Intelligence Dashboard · Análisis basado en datos a marzo 2026 · Precios live vía Yahoo Finance · Gráficos <a href="https://tradingview.com" target="_blank">TradingView</a><br>
+  <strong>⚠️ Solo fines educativos — No constituye asesoramiento financiero ni recomendación de inversión.</strong>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════
+//  STOCK DATABASE — Pre-calculado a Marzo 2026
+//  Scores basados en: análisis técnico + fundamental +
+//  contexto macro (VIX 27, Oil $94, Gold +19% YTD)
+// ═══════════════════════════════════════════════════════
+const DB = [
+// ── ENERGÍA (sector líder +7.5% YTD, oil $94) ─────────────────
+{t:'GLD',  n:'SPDR Gold Trust',       s:'Materials', c:false, tv:'NYSE:GLD',
+ tech:88, fund:80, rs:91, rsi:68, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:null, rev:null, eps:null, margin:null, roe:null,
+ short:86, medium:84, long:82,
+ p0:406, thesis:'Máxima cobertura macro del mercado. Oro +19% YTD, principal safe-haven con VIX en 27 y Estrecho de Ormuz cerrado. Por encima de todas sus medias móviles. Demanda récord de bancos centrales. Ideal como hedge y como posición core en entorno de incertidumbre geopolítica.',
+ signals:[{l:'RS Top 9%',b:true},{l:'Safe-Haven',b:true},{l:'Sobre SMA200',b:true},{l:'+19% YTD',b:true}],
+ topPick:true, tier:1},
+
+{t:'XOM',  n:'ExxonMobil',           s:'Energy',    c:true,  tv:'NYSE:XOM',
+ tech:82, fund:76, rs:84, rsi:65, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:12.5, rev:8, eps:18, margin:28, roe:16,
+ short:81, medium:79, long:78,
+ p0:118, thesis:'Mayor beneficiario directo del petróleo a $94/bbl. P/E 12.5x barato para el sector. Sube dividendo sostenido. Strong buy en contexto de disrupciones en Ormuz. Integrado vertical (upstream/downstream) reduce riesgos. CEDEAR disponible en BYMA.',
+ signals:[{l:'Oil $94',b:true},{l:'P/E 12.5x',b:true},{l:'RS 84',b:true},{l:'Div. creciente',b:true}],
+ topPick:true, tier:1},
+
+{t:'CVX',  n:'Chevron',              s:'Energy',    c:true,  tv:'NYSE:CVX',
+ tech:78, fund:78, rs:81, rsi:62, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:13.2, rev:7, eps:15, margin:26, roe:14,
+ short:78, medium:78, long:77,
+ p0:162, thesis:'Segunda mayor energética de EEUU. P/E 13x con sólido crecimiento de ganancias. Permian Basin + GNL son catalizadores de largo plazo. Buyback agresivo ($75B programa). Defensivo con upside. CEDEAR.',
+ signals:[{l:'RS 81',b:true},{l:'Buyback $75B',b:true},{l:'Trend alcista',b:true}],
+ topPick:true, tier:1},
+
+{t:'OXY',  n:'Occidental Petroleum', s:'Energy',    c:false, tv:'NYSE:OXY',
+ tech:80, fund:72, rs:83, rsi:66, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Medio',
+ pe:10.8, rev:12, eps:22, margin:30, roe:18,
+ short:79, medium:77, long:74,
+ p0:64, thesis:'Buffett mantiene participación masiva (25%+). Máxima exposición al petróleo, más leverage que XOM/CVX. P/E 10.8x extremadamente barato. Alta sensibilidad al precio del crudo: cada $10 en WTI = $1.2B de EBITDA adicional. Para inversores con mayor tolerancia al riesgo.',
+ signals:[{l:'Buffett 25%+',b:true},{l:'P/E 10.8x',b:true},{l:'RS 83',b:true},{l:'Alto leverage oil',b:false}],
+ topPick:true, tier:1},
+
+{t:'XLE',  n:'Energy Sector ETF',    s:'Energy',    c:false, tv:'NYSE:XLE',
+ tech:78, fund:73, rs:82, rsi:64, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:12.8, rev:null, eps:null, margin:null, roe:null,
+ short:78, medium:76, long:74,
+ p0:95, thesis:'ETF diversificado del sector energético. Exposición limpia al rally de energía sin riesgo de empresa individual. +7.5% YTD vs S&P500 plano. Incluye XOM, CVX, COP, SLB entre los mayores holdings. Ideal para quienes prefieren no elegir un stock individual.',
+ signals:[{l:'+7.5% YTD',b:true},{l:'Diversificado',b:true},{l:'Sobre todas las MAs',b:true}],
+ topPick:false, tier:2},
+
+{t:'TPL',  n:'Texas Pacific Land',   s:'Energy',    c:false, tv:'NYSE:TPL',
+ tech:82, fund:75, rs:87, rsi:70, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Alto',
+ pe:55, rev:25, eps:30, margin:72, roe:35,
+ short:81, medium:79, long:76,
+ p0:1100, thesis:'Segundo mejor performer del S&P500 en 2026. 882,000 acres en el Permian Basin más proyectos de infraestructura AI. RSI en 70 (tope de rango aceptable). Margen operativo excepcional del 72%. Precio elevado pero crecimiento justifica. Alta volatilidad — stop loss ajustado.',
+ signals:[{l:'RS 87 Top 13%',b:true},{l:'#2 S&P500 2026',b:true},{l:'Permian+AI',b:true},{l:'Alta volatilidad',b:false}],
+ topPick:false, tier:2},
+
+// ── FINANZAS (soporte a pesar del risk-off) ────────────────────
+{t:'JPM',  n:'JPMorgan Chase',       s:'Finance',   c:true,  tv:'NYSE:JPM',
+ tech:72, fund:80, rs:73, rsi:61, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:12.2, rev:10, eps:14, margin:34, roe:17,
+ short:72, medium:76, long:77,
+ p0:238, thesis:'Mejor banco del mundo por calidad de balance. Beneficia de tasas altas (NIM expandido). P/E 12.2x atractivo. Dimon tiene track récord impecable. Dividendo creciente. Defensivo dentro del sector financiero. CEDEAR.',
+ signals:[{l:'P/E 12.2x',b:true},{l:'Mejor en clase',b:true},{l:'NIM alto',b:true},{l:'CEDEAR',b:true}],
+ topPick:true, tier:1},
+
+{t:'GS',   n:'Goldman Sachs',        s:'Finance',   c:true,  tv:'NYSE:GS',
+ tech:73, fund:76, rs:76, rsi:63, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Medio',
+ pe:13.5, rev:15, eps:20, margin:30, roe:14,
+ short:73, medium:75, long:75,
+ p0:575, thesis:'Líder en M&A y trading institucional. El entorno de volatilidad (VIX 27) es favorable para su trading desk. Reapertura de mercado de capitales beneficia banca de inversión. P/E 13.5x razonable. Menos exposición al consumidor que peers. CEDEAR.',
+ signals:[{l:'VIX 27 → Trading',b:true},{l:'P/E 13.5x',b:true},{l:'M&A pipeline',b:true}],
+ topPick:false, tier:2},
+
+{t:'V',    n:'Visa',                 s:'Finance',   c:true,  tv:'NYSE:V',
+ tech:67, fund:82, rs:67, rsi:58, sma20:'↑',sma50:'↑',sma200:'↓', vol:'Bajo',
+ pe:29, rev:12, eps:15, margin:80, roe:48,
+ short:68, medium:75, long:78,
+ p0:320, thesis:'Duopolio global de pagos con Mastercard. Margen operativo del 80%, ROE del 48%. Crecimiento de pagos digitales y viajes internacionales. No tiene riesgo de crédito (solo procesador). Mejor para largo plazo — valuación premium (P/E 29x) limita upside de corto. CEDEAR.',
+ signals:[{l:'ROE 48%',b:true},{l:'Margen 80%',b:true},{l:'P/E 29x premium',b:false},{l:'Duopolio',b:true}],
+ topPick:false, tier:3},
+
+{t:'MA',   n:'Mastercard',           s:'Finance',   c:true,  tv:'NYSE:MA',
+ tech:68, fund:83, rs:68, rsi:59, sma20:'↑',sma50:'↑',sma200:'↓', vol:'Bajo',
+ pe:30, rev:13, eps:16, margin:78, roe:200,
+ short:69, medium:76, long:79,
+ p0:490, thesis:'Gemelo de Visa con mayor exposición internacional. ROE astronómico (>200% por recompras agresivas). Modelo de negocio indestructible. Long term compounder. Similar a V: mejor entrada en correcciones. CEDEAR.',
+ signals:[{l:'ROE >200%',b:true},{l:'Margen 78%',b:true},{l:'International >V',b:true}],
+ topPick:false, tier:3},
+
+// ── SALUD (defensivo en risk-off) ─────────────────────────────
+{t:'MRNA', n:'Moderna',              s:'Health',    c:false, tv:'NASDAQ:MRNA',
+ tech:80, fund:45, rs:88, rsi:72, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Alto',
+ pe:null, rev:35, eps:60, margin:40, roe:12,
+ short:77, medium:64, long:51,
+ p0:102, thesis:'+80% YTD — pura momentum play. Pipeline de mRNA prometedor (RSV, gripe, oncología). RSI en 72 (zona de sobrecompra). NO recomendado para largo plazo por valoración especulativa. Fundamentos débiles aún. Alta volatilidad. Solo para traders con stop loss estricto.',
+ signals:[{l:'+80% YTD 🚀',b:true},{l:'RS 88',b:true},{l:'RSI 72 OB ⚠️',b:false},{l:'Alta volatilidad',b:false},{l:'Solo corto plazo',b:false}],
+ topPick:false, tier:2},
+
+{t:'UNH',  n:'UnitedHealth Group',   s:'Health',    c:true,  tv:'NYSE:UNH',
+ tech:70, fund:83, rs:70, rsi:60, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:22, rev:11, eps:14, margin:15, roe:28,
+ short:70, medium:76, long:78,
+ p0:525, thesis:'Mayor aseguradora de salud de EEUU. Sector defensivo ideal para entornos risk-off. Crecimiento consistente de doble dígito en EPS. Moat estructural en seguros + Optum (servicios de salud). P/E 22x razonable para la calidad. CEDEAR.',
+ signals:[{l:'Defensivo ✓',b:true},{l:'ROE 28%',b:true},{l:'P/E 22x',b:true},{l:'Crecimiento sostenible',b:true}],
+ topPick:true, tier:1},
+
+{t:'ABBV', n:'AbbVie',              s:'Health',    c:true,  tv:'NYSE:ABBV',
+ tech:71, fund:77, rs:72, rsi:60, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:15, rev:6, eps:10, margin:45, roe:null,
+ short:71, medium:74, long:75,
+ p0:185, thesis:'Dividend aristocrat con P/E 15x y yield >4%. Post-pérdida de exclusividad de Humira, está diversificando con Skyrizi y Rinvoq (ambos >40% crecimiento). Pipeline de inmunología y neurociencia sólido. Muy defensivo, ideal para el entorno actual. CEDEAR.',
+ signals:[{l:'Dividend >4%',b:true},{l:'P/E 15x',b:true},{l:'Skyrizi +40%',b:true},{l:'Defensivo',b:true}],
+ topPick:false, tier:2},
+
+{t:'LLY',  n:'Eli Lilly',           s:'Health',    c:false, tv:'NYSE:LLY',
+ tech:63, fund:74, rs:64, rsi:56, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Medio',
+ pe:58, rev:45, eps:70, margin:48, roe:72,
+ short:63, medium:68, long:71,
+ p0:870, thesis:'Líder en GLP-1 (Ozempic/Wegovy competitor con Mounjaro/Zepbound). Tendencia secular: obesidad + diabetes. Revenue creciendo 45% YoY. P/E 58x caro pero se justifica con el crecimiento. Corrección reciente desde máximos = mejor punto de entrada. Tesis de largo plazo fuerte.',
+ signals:[{l:'GLP-1 líder',b:true},{l:'Rev +45% YoY',b:true},{l:'P/E 58x caro',b:false},{l:'Secular trend',b:true}],
+ topPick:false, tier:2},
+
+{t:'JNJ',  n:'Johnson & Johnson',   s:'Health',    c:true,  tv:'NYSE:JNJ',
+ tech:60, fund:76, rs:62, rsi:55, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:16, rev:4, eps:8, margin:35, roe:22,
+ short:60, medium:68, long:70,
+ p0:158, thesis:'Ultra defensivo. Dividend Aristocrat 60+ años de dividendos crecientes. P/E 16x, balance sólido (AAA rating). Buena protección ante correcciones. Bajo RS (solo energía y gold outperforman). Posición de preservación de capital más que retorno. CEDEAR.',
+ signals:[{l:'60 años dividendos',b:true},{l:'AAA rating',b:true},{l:'Defensivo',b:true},{l:'Bajo crecimiento',b:false}],
+ topPick:false, tier:3},
+
+// ── TECNOLOGÍA (selectiva — contexto difícil) ──────────────────
+{t:'GOOGL',n:'Alphabet / Google',    s:'Tech',      c:true,  tv:'NASDAQ:GOOGL',
+ tech:65, fund:74, rs:68, rsi:57, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Medio',
+ pe:21, rev:12, eps:18, margin:32, roe:28,
+ short:66, medium:70, long:72,
+ p0:195, thesis:'+5.83% YTD — mejor performer de los Mag7. P/E 21x barato vs peers tech. Cloud (GCP) acelerando. IA Gemini + Search siguen dominando. Buyback masivo ($70B). Mejor combinación calidad/precio en el sector tech. RS moderado-alto vs el resto de la canasta. CEDEAR.',
+ signals:[{l:'+5.83% YTD',b:true},{l:'P/E 21x barato',b:true},{l:'Buyback $70B',b:true},{l:'Cloud acelerando',b:true}],
+ topPick:true, tier:2},
+
+{t:'META', n:'Meta Platforms',       s:'Tech',      c:true,  tv:'NASDAQ:META',
+ tech:62, fund:70, rs:64, rsi:55, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Medio',
+ pe:23, rev:20, eps:28, margin:42, roe:32,
+ short:63, medium:66, long:68,
+ p0:590, thesis:'Máquina de advertising con margen del 42%. AI monetization avanzada (Llama, Reels, ads). P/E 23x razonable para el crecimiento. Revenue +20% YoY. AR/VR todavía speculative. Underperform en 2026 vs Energy pero fundamentos excelentes para mediano/largo. CEDEAR.',
+ signals:[{l:'Rev +20% YoY',b:true},{l:'Margen 42%',b:true},{l:'AI monetizing',b:true}],
+ topPick:false, tier:2},
+
+{t:'MSFT', n:'Microsoft',            s:'Tech',      c:true,  tv:'NASDAQ:MSFT',
+ tech:60, fund:76, rs:60, rsi:53, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:33, rev:16, eps:18, margin:44, roe:38,
+ short:60, medium:68, long:71,
+ p0:398, thesis:'Azure cloud creciendo 30%+. Copilot AI integrado en toda la suite Office 365. P/E 33x premium pero justificado. RS moderado — Nasdaq -5% YTD impacta toda la canasta tech. Mejor para largo plazo que corto. Blue chip tech de calidad. CEDEAR.',
+ signals:[{l:'Azure +30%',b:true},{l:'Margen 44%',b:true},{l:'P/E 33x premium',b:false},{l:'AI leader',b:true}],
+ topPick:false, tier:2},
+
+{t:'ORCL', n:'Oracle',               s:'Tech',      c:true,  tv:'NYSE:ORCL',
+ tech:65, fund:72, rs:67, rsi:58, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:26, rev:8, eps:12, margin:28, roe:null,
+ short:65, medium:69, long:70,
+ p0:178, thesis:'Transformación a cloud acelerando (OCI). AI workloads siendo el catalizador principal. P/E 26x razonable dado el momentum. Acuerdos con AWS/Azure para interoperabilidad. Resistente — clientes enterprise con alta retención. Outperforma Nasdaq. CEDEAR.',
+ signals:[{l:'Cloud transform.',b:true},{l:'OCI accelerating',b:true},{l:'AI workloads',b:true}],
+ topPick:false, tier:2},
+
+{t:'MELI', n:'MercadoLibre',         s:'Tech',      c:true,  tv:'NASDAQ:MELI',
+ tech:62, fund:70, rs:64, rsi:56, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Alto',
+ pe:35, rev:28, eps:35, margin:20, roe:25,
+ short:63, medium:67, long:70,
+ p0:1920, thesis:'Plataforma dominante de e-commerce + fintech en Latam. MercadoPago penetrando bancarización en Argentina, Brasil y México. Revenue +28% YoY. Fintech (créditos) es el driver de márgenes. Exposición directa al crecimiento de Latam. CEDEAR argentino emblemático.',
+ signals:[{l:'Rev +28% YoY',b:true},{l:'Fintech driver',b:true},{l:'Latam dominant.',b:true},{l:'Alta volatilidad',b:false}],
+ topPick:false, tier:2},
+
+{t:'AMZN', n:'Amazon',               s:'Tech',      c:true,  tv:'NASDAQ:AMZN',
+ tech:60, fund:72, rs:60, rsi:52, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:38, rev:11, eps:55, margin:12, roe:22,
+ short:60, medium:66, long:69,
+ p0:202, thesis:'AWS cloud + advertising son los grandes generadores de margen. Prime ecosystem defensivo. Retail sigue siendo bajo margen. P/E 38x en compresión. RSI neutral. Correcto para largo plazo pero no el mejor momento de entrada para corto. CEDEAR.',
+ signals:[{l:'AWS dominante',b:true},{l:'Advertising creciendo',b:true},{l:'P/E 38x',b:false}],
+ topPick:false, tier:3},
+
+{t:'NVDA', n:'NVIDIA',               s:'Tech',      c:true,  tv:'NASDAQ:NVDA',
+ tech:54, fund:68, rs:54, rsi:50, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Alto',
+ pe:45, rev:78, eps:95, margin:73, roe:115,
+ short:55, medium:61, long:65,
+ p0:890, thesis:'EPS creciendo 95% YoY y revenue 78% — cifras extraordinarias. Pero el Nasdaq -5% YTD y la corrección tech impactan RS. P/E 45x tras caída. Momentum corto plazo débil (incertidumbre macro + competencia China). Largo plazo sigue siendo sólido. Esperar mejora de RS. CEDEAR.',
+ signals:[{l:'Rev +78% YoY',b:true},{l:'Margen 73%',b:true},{l:'RS débil',b:false},{l:'P/E 45x',b:false}],
+ topPick:false, tier:3},
+
+{t:'AAPL', n:'Apple',                s:'Tech',      c:true,  tv:'NASDAQ:AAPL',
+ tech:57, fund:72, rs:57, rsi:51, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:29, rev:5, eps:10, margin:46, roe:160,
+ short:57, medium:65, long:68,
+ p0:222, thesis:'iPhone ciclo de renovación + Services creciendo. ROE excepcional. P/E 29x exigente para el bajo crecimiento de revenue. India como nuevo driver de manufactura. Sin gran catalizador claro a corto plazo. Mejor posición de largo que corto en este contexto de mercado. CEDEAR.',
+ signals:[{l:'Services creciendo',b:true},{l:'ROE 160%',b:true},{l:'Rev +5% bajo',b:false}],
+ topPick:false, tier:3},
+
+// ── CONSUMO DEFENSIVO ──────────────────────────────────────────
+{t:'WMT',  n:'Walmart',              s:'Consumer',  c:true,  tv:'NYSE:WMT',
+ tech:69, fund:72, rs:70, rsi:60, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:30, rev:5, eps:8, margin:25, roe:22,
+ short:69, medium:71, long:70,
+ p0:100, thesis:'Defensivo por excelencia en recesiones. eCommerce +23% YoY ganando vs Amazon. Pickup/delivery ganando share. P/E 30x premium vs historia pero justificado por resiliencia. Beneficia de consumidor que trade-down en entorno de incertidumbre. CEDEAR.',
+ signals:[{l:'Defensivo',b:true},{l:'eComm +23%',b:true},{l:'Trade-down',b:true}],
+ topPick:false, tier:2},
+
+{t:'KO',   n:'Coca-Cola',            s:'Consumer',  c:true,  tv:'NYSE:KO',
+ tech:63, fund:74, rs:64, rsi:57, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:23, rev:3, eps:6, margin:60, roe:40,
+ short:63, medium:69, long:71,
+ p0:73, thesis:'Dividend Aristocrat máxima categoría. Margen 60%, pricing power demostrado. Berkshire Hathaway mayor accionista (Buffett confianza). P/E 23x razonable. Bajo crecimiento pero extrema consistencia y dividendo >3%. Refugio en caídas del mercado. CEDEAR.',
+ signals:[{l:'Dividend Aristocrat',b:true},{l:'Pricing power',b:true},{l:'Buffett top holding',b:true}],
+ topPick:false, tier:3},
+
+// ── INDUSTRIA / UNDER-PERFORM ──────────────────────────────────
+{t:'BAC',  n:'Bank of America',      s:'Finance',   c:true,  tv:'NYSE:BAC',
+ tech:67, fund:72, rs:68, rsi:58, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Medio',
+ pe:12, rev:8, eps:11, margin:30, roe:12,
+ short:67, medium:70, long:71,
+ p0:44, thesis:'Mayor banco de consumidores de EEUU. P/E 12x muy barato. Tasas altas favorecen NIM. Más sensible al ciclo económico que JPM. Exposición a consumidor que se puede deteriorar con stagflación. Segundo mejor banco detrás de JPM. CEDEAR.',
+ signals:[{l:'P/E 12x',b:true},{l:'NIM beneficiado',b:true},{l:'Riesgo ciclo',b:false}],
+ topPick:false, tier:2},
+
+{t:'BRKB', n:'Berkshire Hathaway B', s:'Finance',   c:true,  tv:'NYSE:BRK.B',
+ tech:68, fund:78, rs:70, rsi:58, sma20:'↑',sma50:'↑',sma200:'↑', vol:'Bajo',
+ pe:22, rev:6, eps:10, margin:null, roe:12,
+ short:68, medium:73, long:76,
+ p0:485, thesis:'Conglomerado diversificado con $300B+ en cash. La mayor posición es AAPL (reducida) y OXY (energía). Buffett comprando en caídas. P/E 22x razonable para la calidad. Extremamente defensivo. Funciona como fondo conservador con gestión excepcional. CEDEAR.',
+ signals:[{l:'$300B+ cash',b:true},{l:'Ultra defensivo',b:true},{l:'Buffett mgmt',b:true}],
+ topPick:false, tier:2},
+
+// ── UNDERPERFORMERS — EVITAR o ESPERAR ────────────────────────
+{t:'TSLA', n:'Tesla',                s:'Industry',  c:true,  tv:'NASDAQ:TSLA',
+ tech:30, fund:44, rs:22, rsi:38, sma20:'↓',sma50:'↓',sma200:'↓', vol:'Muy Alto',
+ pe:82, rev:-5, eps:-15, margin:15, roe:10,
+ short:29, medium:35, long:39,
+ p0:288, thesis:'-11.68% YTD — peor performer de los Mag7. Revenue cayendo (-5%). Margen comprimido (15%). Competencia china (BYD) destruyendo precios. Musk distracted con política. RSI 38 (oversold pero no rebote claro aún). P/E 82x absurdo para el contexto actual. EVITAR hasta ver catalizador.',
+ signals:[{l:'-11.68% YTD',b:false},{l:'RS 22 — MUY BAJO',b:false},{l:'Rev cayendo',b:false},{l:'P/E 82x',b:false}],
+ topPick:false, tier:3},
+
+{t:'INTC', n:'Intel',                s:'Tech',      c:true,  tv:'NASDAQ:INTC',
+ tech:32, fund:42, rs:30, rsi:40, sma20:'↓',sma50:'↓',sma200:'↓', vol:'Alto',
+ pe:null, rev:-8, eps:null, margin:10, roe:null,
+ short:32, medium:37, long:41,
+ p0:22, thesis:'Reestructuración dolorosa. Revenue cayendo. Perdiendo market share vs AMD/NVDA en data centers. Foundry business aún no rentable. Múltiples quarters de pérdidas. Sin catalizador claro. Por debajo de todas las MAs. Solo para especuladores de turnaround con paciencia de 3-5 años. EVITAR corto plazo.',
+ signals:[{l:'Rev -8%',b:false},{l:'RS 30',b:false},{l:'Bajo MAs',b:false},{l:'Restructuración',b:false}],
+ topPick:false, tier:3},
+
+{t:'BA',   n:'Boeing',               s:'Industry',  c:true,  tv:'NYSE:BA',
+ tech:36, fund:40, rs:37, rsi:42, sma20:'↓',sma50:'↓',sma200:'↓', vol:'Alto',
+ pe:null, rev:-2, eps:null, margin:null, roe:null,
+ short:36, medium:39, long:41,
+ p0:178, thesis:'Crisis de calidad y seguridad (737 MAX + puertas). Huelga de maquinistas afectó producción. Cash flow negativo. Múltiples quarters de pérdidas. Deuda masiva. Nuevo CEO con plan de reestructuración (largo). Alta volatilidad. EVITAR hasta ver signos claros de recuperación operativa.',
+ signals:[{l:'Crisis calidad',b:false},{l:'Free cash negativo',b:false},{l:'RS 37',b:false}],
+ topPick:false, tier:3},
+
+{t:'AMD',  n:'AMD',                  s:'Tech',      c:true,  tv:'NASDAQ:AMD',
+ tech:46, fund:62, rs:46, rsi:47, sma20:'↑',sma50:'↓',sma200:'↓', vol:'Alto',
+ pe:44, rev:17, eps:25, margin:28, roe:8,
+ short:47, medium:54, long:58,
+ p0:105, thesis:'Ganando share en data centers con MI300X. Revenue +17%. Pero bajo la sombra de NVDA y con Nasdaq en corrección. RS débil. P/E 44x caro dado el contexto. Mejor que INTC pero aún sin momentum claro. Para posiciones de largo plazo con paciencia. Esperar mejora de RS para entrada. CEDEAR.',
+ signals:[{l:'Data center gaining',b:true},{l:'RS 46 débil',b:false},{l:'P/E 44x',b:false}],
+ topPick:false, tier:3},
+];
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const ST = { hz:'medium', rsF:false, univ:'', sec:'', q:'', sort:'total', asc:false };
+const PRICES = {}; // live prices from API
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS — COLOR/STYLE
+// ═══════════════════════════════════════════════════════
+function sColor(s){
+  if(s>=88)return'#00e676';if(s>=80)return'#76ff03';if(s>=70)return'#c6ff00';
+  if(s>=60)return'#ffea00';if(s>=50)return'#ffd740';if(s>=40)return'#ff9100';
+  return'#ff1744';
+}
+function sBorder(s){return`2px solid ${sColor(s)}`}
+function sBg(s){
+  if(s>=88)return'rgba(0,230,118,.12)';if(s>=80)return'rgba(118,255,3,.1)';
+  if(s>=70)return'rgba(198,255,0,.08)';if(s>=60)return'rgba(255,234,0,.08)';
+  if(s>=50)return'rgba(255,215,64,.08)';if(s>=40)return'rgba(255,145,0,.1)';
+  return'rgba(255,23,68,.1)';
+}
+function sRating(s){
+  if(s>=85)return'🟢 COMPRA FUERTE';if(s>=72)return'🔵 COMPRA';
+  if(s>=58)return'🟡 NEUTRAL / HOLD';if(s>=44)return'🟠 DÉBIL';
+  return'🔴 EVITAR';
+}
+function rsColor(v){
+  if(v>=80)return'#00e676';if(v>=65)return'#c6ff00';
+  if(v>=50)return'#ffd740';if(v>=35)return'#ff9100';return'#ff1744';
+}
+function rsiClass(r){
+  if(r>70)return'rsi-chip" style="color:var(--red);background:rgba(255,23,68,.1)';
+  if(r>=50)return'rsi-chip" style="color:var(--green);background:rgba(0,230,118,.1)';
+  if(r>=35)return'rsi-chip" style="color:var(--yellow);background:rgba(255,229,127,.1)';
+  return'rsi-chip" style="color:var(--cyan);background:rgba(0,229,255,.1)';
+}
+function maChip(v){
+  if(v==='↑')return'<span class="map ma-up">▲</span>';
+  if(v==='↓')return'<span class="map ma-dn">▼</span>';
+  return'<span class="map ma-na">—</span>';
+}
+function volClass(v){
+  if(v==='Muy Alto')return'color:var(--red);background:rgba(255,23,68,.1)';
+  if(v==='Alto')return'color:var(--orange);background:rgba(255,145,0,.1)';
+  if(v==='Medio')return'color:var(--yellow);background:rgba(255,229,127,.1)';
+  return'color:var(--green);background:rgba(0,230,118,.1)';
+}
+function getTotal(d){return d[ST.hz]}
+
+// ═══════════════════════════════════════════════════════
+//  LIVE PRICE FETCHING
+// ═══════════════════════════════════════════════════════
+const TICKERS_STRIP = ['SPY','QQQ','^VIX','XLE','XLK','XLF','XLV','GLD','USO','TLT'];
+const PROXY = {
+  ao: u=>`https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  cp: u=>`https://corsproxy.io/?${encodeURIComponent(u)}`,
+  direct: u=>u
+};
+function getProxy(){ return localStorage.getItem('proxy')||'ao'; }
+function pUrl(u){ return PROXY[getProxy()](u); }
+
+async function fetchQuotes(syms){
+  const s = syms.join(',');
+  const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${s}&lang=en-US&region=US&corsDomain=finance.yahoo.com`;
+  const r = await fetch(pUrl(url),{signal:AbortSignal.timeout(12000)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const d = await r.json();
+  return d?.quoteResponse?.result||[];
+}
+
+async function refreshPrices(){
+  const icon = document.getElementById('refreshIcon');
+  icon.className='fa fa-spinner fa-spin';
+  const statusEl = document.getElementById('apiStatus');
+  statusEl.className='api-status api-load';
+  statusEl.innerHTML='<i class="fa fa-circle"></i> Actualizando...';
+  try{
+    // Fetch in two batches
+    const allTk = [...new Set([...TICKERS_STRIP,...DB.map(d=>d.t)])];
+    const b1 = allTk.slice(0,25), b2 = allTk.slice(25);
+    const [r1, r2] = await Promise.all([fetchQuotes(b1), b2.length?fetchQuotes(b2):[]]);
+    const all = [...r1,...r2];
+    all.forEach(q=>{
+      PRICES[q.symbol]={
+        p:q.regularMarketPrice,
+        c:q.regularMarketChangePercent,
+        h52:q.fiftyTwoWeekHigh,
+        l52:q.fiftyTwoWeekLow,
+        vol:q.regularMarketVolume,
+        mc:q.marketCap,
+        pe:q.trailingPE,
+        eps:q.trailingEps,
+        revenueGrowth:q.revenueGrowth,
+        earningsGrowth:q.earningsGrowth,
+        grossMargins:q.grossMargins,
+        returnOnEquity:q.returnOnEquity,
+        debtToEquity:q.debtToEquity,
+      };
+    });
+    updateStrip();
+    renderAll();
+    statusEl.className='api-status api-ok';
+    statusEl.innerHTML=`<i class="fa fa-check-circle"></i> Live — ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`;
+    document.getElementById('lastUpd').textContent='✅ Live · '+new Date().toLocaleTimeString('es-AR');
+  }catch(e){
+    console.error('Price fetch failed:',e);
+    statusEl.className='api-status api-fail';
+    statusEl.innerHTML='<i class="fa fa-exclamation-triangle"></i> Sin precios live';
+    document.getElementById('lastUpd').textContent='⚠️ Usando datos embebidos (precios live no disponibles)';
+    renderAll(); // still render with embedded data
+  }
+  icon.className='fa fa-sync-alt';
+  // Auto refresh every 3 min
+  setTimeout(refreshPrices, 3*60*1000);
+}
+
+function updateStrip(){
+  const map={SPY:'SPY',QQQ:'QQQ','^VIX':'VIX',XLE:'XLE',XLK:'XLK',XLF:'XLF',XLV:'XLV',GLD:'GLD',USO:'USO',TLT:'TLT'};
+  Object.entries(map).forEach(([yt,id])=>{
+    const q=PRICES[yt]; if(!q||q.p==null)return;
+    const pEl=document.getElementById('sp-'+id);
+    const cEl=document.getElementById('sc-'+id);
+    if(pEl)pEl.textContent='$'+q.p.toFixed(2);
+    if(cEl){
+      cEl.textContent=(q.c>=0?'+':'')+q.c.toFixed(2)+'%';
+      cEl.className='si-c '+(q.c>=0?'pos':'neg');
+    }
+  });
+  // Update VIX regime
+  const vix=PRICES['^VIX'];
+  if(vix?.p){
+    const v=vix.p;
+    document.getElementById('ri-vix').textContent=`${v.toFixed(1)} — ${v>30?'Miedo extremo':v>20?'Elevado':'Normal'}`;
+    const b=document.getElementById('regimeBanner');
+    const rb=document.getElementById('rbadge');
+    if(v>30){b.className='regime off';rb.className='rbadge off';rb.textContent='🔴 RISK-OFF FUERTE';}
+    else if(v>20){b.className='regime mix';rb.className='rbadge mix';rb.textContent='⚠️ RISK-OFF';}
+    else{b.className='regime on';rb.className='rbadge on';rb.textContent='✅ RISK-ON';}
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDERING
+// ═══════════════════════════════════════════════════════
+function filtered(){
+  return DB.filter(d=>{
+    if(ST.univ==='cedear'&&!d.c)return false;
+    if(ST.univ==='sp500'&&d.c)return false;
+    if(ST.sec&&d.s!==ST.sec)return false;
+    if(ST.rsF&&d.rs<80)return false;
+    if(ST.q){const q=ST.q.toLowerCase();if(!d.t.toLowerCase().includes(q)&&!d.n.toLowerCase().includes(q))return false;}
+    return true;
+  }).sort((a,b)=>ST.asc?getTotal(a)-getTotal(b):getTotal(b)-getTotal(a));
+}
+
+function renderAll(){renderPicks();renderTable();}
+
+function renderPicks(){
+  const picks=DB.filter(d=>d.topPick).sort((a,b)=>getTotal(b)-getTotal(a));
+  const g=document.getElementById('picksGrid');
+  g.innerHTML=picks.map(d=>{
+    const total=getTotal(d);
+    const pr=PRICES[d.t];
+    const price=pr?.p??d.p0;
+    const chg=pr?.c;
+    const col=sColor(total);
+    return`<div class="pick-card tier-${d.tier}" onclick="openMod('${d.t}')">
+      <div class="pc-header">
+        <span class="pc-ticker">${d.t}</span>
+        <span class="pc-score" style="color:${col}">${total}</span>
+      </div>
+      <div class="pc-name">${d.n}</div>
+      <div class="pc-sector" style="font-size:10px">${d.s} ${d.c?'· <span style="color:var(--purple)">CEDEAR</span>':''}</div>
+      <div class="pc-metrics">
+        ${d.rs>=80?`<span class="pm green">RS ${d.rs}</span>`:`<span class="pm yellow">RS ${d.rs}</span>`}
+        ${d.rsi>70?`<span class="pm red">RSI ${d.rsi}</span>`:d.rsi>=50?`<span class="pm green">RSI ${d.rsi}</span>`:`<span class="pm yellow">RSI ${d.rsi}</span>`}
+        ${d.sma200==='↑'?'<span class="pm green">↑200MA</span>':'<span class="pm red">↓200MA</span>'}
+        ${d.pe?`<span class="pm blue">P/E ${d.pe}x</span>`:''}
+      </div>
+      <div class="pc-price">
+        <span>$${price.toFixed(price>=100?2:2)}</span>
+        ${chg!=null?`<span class="chg ${chg>=0?'pos':'neg'}">${chg>=0?'+':''}${chg.toFixed(2)}%</span>`:''}
+      </div>
+      <div class="pc-bar"><div class="pc-bar-fill" style="width:${total}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderTable(){
+  const list=filtered();
+  document.getElementById('cntBadge').textContent=list.length+' activos';
+  const hz={'short':'— Corto Plazo','medium':'— Mediano Plazo','long':'— Largo Plazo'};
+  document.getElementById('hzLabel').textContent=hz[ST.hz];
+
+  const rows=list.map((d,i)=>{
+    const rank=i+1;
+    const total=getTotal(d);
+    const col=sColor(total);
+    const pr=PRICES[d.t];
+    const price=pr?.p??d.p0;
+    const chg=pr?.c;
+
+    return`<tr onclick="openMod('${d.t}')">
+      <td><span class="rank-n ${rank<=3?'r'+rank:''}">${rank}</span></td>
+      <td><div class="tkcell">
+        <div class="tklogo">${d.t.slice(0,3)}</div>
+        <div class="tki">
+          <div class="ts">${d.t} ${d.c?'<span class="cbadge-sm">C</span>':''}</div>
+          <div class="tn">${d.n}</div>
+        </div>
+      </div></td>
+      <td class="price-cell">$${price.toFixed(2)}</td>
+      <td>${chg!=null?`<span class="chg-badge ${chg>=0?'pos':'neg'}">${chg>=0?'+':''}${chg.toFixed(2)}%</span>`:'<span style="color:var(--text3);font-size:11px">—</span>'}</td>
+      <td><div class="rs-wrap">
+        <div class="rs-bar"><div class="rs-fill" style="width:${d.rs}%;background:${rsColor(d.rs)}"></div></div>
+        <span class="rs-num" style="color:${rsColor(d.rs)}">${d.rs}</span>
+      </div></td>
+      <td><span class="${rsiClass(d.rsi)}">${d.rsi}</span></td>
+      <td><div class="ma-row">${maChip(d.sma20)}<span style="font-size:9px;color:var(--text3)">20</span> ${maChip(d.sma50)}<span style="font-size:9px;color:var(--text3)">50</span> ${maChip(d.sma200)}<span style="font-size:9px;color:var(--text3)">200</span></div></td>
+      <td><span class="vol-chip" style="${volClass(d.vol)};padding:2px 8px;border-radius:5px">${d.vol}</span></td>
+      <td><div class="sc-cell">
+        <div class="sc-circle" style="border:${sBorder(total)};background:${sBg(total)};color:${col}">${total}</div>
+        <div class="sc-info">
+          <div class="sc-bar-bg"><div class="sc-bar-fill" style="width:${total}%;background:${col}"></div></div>
+          <div class="sc-lbl">${sRating(total).split(' ').slice(1).join(' ')}</div>
+        </div>
+      </div></td>
+      <td><button class="act-btn" onclick="event.stopPropagation();openMod('${d.t}')"><i class="fa fa-chart-bar"></i> Ver</button></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tableBody').innerHTML=rows||'<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--text3)">Sin resultados con los filtros actuales</td></tr>';
+}
+
+// ═══════════════════════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════════════════════
+let tvW=null;
+function openMod(t){
+  const d=DB.find(x=>x.t===t);
+  if(!d)return;
+  const total=getTotal(d);
+  const col=sColor(total);
+  const pr=PRICES[t];
+  const price=pr?.p??d.p0;
+  const chg=pr?.c;
+
+  document.getElementById('ml-logo').textContent=t.slice(0,3);
+  document.getElementById('ml-t').textContent=t;
+  document.getElementById('ml-c').textContent=d.n;
+  document.getElementById('ml-cb').style.display=d.c?'':'none';
+  document.getElementById('ml-sec').textContent=d.s;
+
+  // Chart
+  document.getElementById('tvChart').innerHTML='';
+  try{
+    if(tvW){try{tvW.remove?.();}catch(e){}}
+    tvW=new TradingView.widget({
+      container_id:'tvChart',symbol:d.tv||'NASDAQ:'+t,
+      interval:'D',timezone:'exchange',theme:'dark',style:'1',locale:'es',
+      toolbar_bg:'#111827',enable_publishing:false,withdateranges:true,
+      hide_side_toolbar:false,allow_symbol_change:false,
+      studies:['RSI@tv-basicstudies','MACD@tv-basicstudies','BB@tv-basicstudies','Volume@tv-basicstudies'],
+      width:'100%',height:420,save_image:false,show_popup_button:true,
+      popup_width:'1200',popup_height:'700',autosize:false,
+    });
+  }catch(e){
+    document.getElementById('tvChart').innerHTML=`<div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:10px;color:var(--text2)">
+      <div style="font-size:32px">📊</div>
+      <a href="https://tradingview.com/chart/?symbol=${d.tv||t}" target="_blank" style="color:var(--cyan);font-size:14px">Ver chart en TradingView →</a>
+    </div>`;
+  }
+
+  // Stats bar
+  const m52=d.pe?`${d.pe}x`:'-';
+  document.getElementById('mstats').innerHTML=[
+    {l:'Precio',v:`$${price.toFixed(2)}`,c:chg>=0?'var(--green)':'var(--red)'},
+    {l:'Cambio hoy',v:chg!=null?(chg>=0?'+':'')+chg.toFixed(2)+'%':'—',c:chg>=0?'var(--green)':'var(--red)'},
+    {l:'P/E',v:d.pe?d.pe+'x':'-',c:'var(--text)'},
+    {l:'RS Rating',v:d.rs+'/100',c:rsColor(d.rs)},
+  ].map(x=>`<div class="mstat"><div class="mstat-lbl">${x.l}</div><div class="mstat-val" style="color:${x.c}">${x.v}</div></div>`).join('');
+
+  // Score
+  document.getElementById('ml-fscore').textContent=total;
+  document.getElementById('ml-fscore').style.color=col;
+  document.getElementById('ml-rating').textContent=sRating(total);
+  document.getElementById('ml-s').textContent=d.short;
+  document.getElementById('ml-m').textContent=d.medium;
+  document.getElementById('ml-l').textContent=d.long;
+
+  const setBar=(id,val)=>{const e=document.getElementById(id);if(e)e.style.width=Math.max(0,Math.min(100,val))+'%';};
+  const setNum=(id,val)=>{const e=document.getElementById(id);if(e)e.textContent=val;};
+  setBar('db-tech',d.tech);setNum('dn-tech',d.tech);
+  setBar('db-fund',d.fund);setNum('dn-fund',d.fund);
+  setBar('db-rs',  d.rs); setNum('dn-rs',  d.rs);
+  const mom=Math.round((d.rsi/100)*50+(d.rs/100)*50);
+  setBar('db-mom',mom);setNum('dn-mom',mom);
+
+  // Tech grid
+  document.getElementById('techGrid').innerHTML=[
+    {l:'RSI 14',v:d.rsi,c:d.rsi>70?'var(--red)':d.rsi>=50?'var(--green)':'var(--yellow)'},
+    {l:'SMA 20',v:d.sma20==='↑'?'Precio ▲':d.sma20==='↓'?'Precio ▼':'N/A',c:d.sma20==='↑'?'var(--green)':'var(--red)'},
+    {l:'SMA 50',v:d.sma50==='↑'?'Precio ▲':d.sma50==='↓'?'Precio ▼':'N/A',c:d.sma50==='↑'?'var(--green)':'var(--red)'},
+    {l:'SMA 200',v:d.sma200==='↑'?'Precio ▲':d.sma200==='↓'?'Precio ▼':'N/A',c:d.sma200==='↑'?'var(--green)':'var(--red)'},
+    {l:'RS Rating',v:d.rs+'/100',c:rsColor(d.rs)},
+    {l:'Volatilidad',v:d.vol,c:d.vol==='Bajo'?'var(--green)':d.vol==='Medio'?'var(--yellow)':'var(--red)'},
+    {l:'Rev. Growth',v:d.rev!=null?(d.rev>0?'+':'')+d.rev+'%':'N/A',c:d.rev>0?'var(--green)':d.rev<0?'var(--red)':'var(--text3)'},
+    {l:'EPS Growth',v:d.eps!=null?(d.eps>0?'+':'')+d.eps+'%':'N/A',c:d.eps>0?'var(--green)':d.eps<0?'var(--red)':'var(--text3)'},
+    {l:'Margen Bruto',v:d.margin!=null?d.margin+'%':'N/A',c:d.margin>40?'var(--green)':d.margin>20?'var(--yellow)':'var(--red)'},
+    {l:'ROE',v:d.roe!=null?d.roe+'%':'N/A',c:d.roe>20?'var(--green)':'var(--text)'},
+    {l:'52W High',v:pr?.h52?'$'+pr.h52.toFixed(0):'—',c:'var(--text)'},
+    {l:'52W Low',v:pr?.l52?'$'+pr.l52.toFixed(0):'—',c:'var(--text)'},
+  ].map(x=>`<div class="tg-item"><div class="tg-lbl">${x.l}</div><div class="tg-val" style="color:${x.c}">${x.v}</div></div>`).join('');
+
+  // Thesis
+  document.getElementById('ml-thesis').innerHTML=d.thesis;
+  document.getElementById('ml-sigs').innerHTML=d.signals.map(s=>
+    `<span class="sig ${s.b?'sig-bull':'sig-bear'}">${s.l}</span>`
+  ).join('');
+
+  document.getElementById('ov').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function closeMod(e){
+  if(e&&e.target!==document.getElementById('ov'))return;
+  document.getElementById('ov').classList.remove('open');
+  document.body.style.overflow='';
+}
+
+// ═══════════════════════════════════════════════════════
+//  CONTROLS
+// ═══════════════════════════════════════════════════════
+function setHz(hz){
+  ST.hz=hz;
+  document.querySelectorAll('.hz-tab').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`[data-hz="${hz}"]`)?.classList.add('active');
+  renderAll();
+}
+
+let rsOn=false;
+function toggleRS(){
+  rsOn=!rsOn;
+  const el=document.getElementById('rsToggle');
+  el.classList.toggle('on',rsOn);
+  ST.rsF=rsOn;applyF();
+}
+function applyF(){
+  ST.univ=document.getElementById('univSel').value;
+  ST.sec=document.getElementById('secSel').value;
+  ST.q=document.getElementById('search').value;
+  renderTable();
+}
+function sortT(col){
+  if(ST.sort===col)ST.asc=!ST.asc;
+  else{ST.sort=col;ST.asc=false;}
+  renderTable();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════════
+function openSettings(){
+  document.getElementById('proxyInp').value=localStorage.getItem('proxy')||'ao';
+  document.getElementById('fmpInp').value=localStorage.getItem('fmpKey')||'';
+  document.getElementById('sov').classList.add('open');
+}
+function closeSet(){document.getElementById('sov').classList.remove('open');}
+function saveSet(){
+  localStorage.setItem('proxy',document.getElementById('proxyInp').value);
+  localStorage.setItem('fmpKey',document.getElementById('fmpInp').value.trim());
+  closeSet();refreshPrices();
+}
+
+// ═══════════════════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════════════════
+function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('es-AR',{hour12:false});}
+setInterval(tick,1000);tick();
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMod();});
+window.addEventListener('load',()=>{
+  renderAll(); // render immediately with embedded data
+  refreshPrices(); // then try to get live prices
+});
+</script>
+</body>
+</html>
